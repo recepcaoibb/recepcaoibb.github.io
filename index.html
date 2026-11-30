@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Segurança: só carrega scripts e se conecta a domínios conhecidos (Firebase/Google e a biblioteca de PDF). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://cdn.jsdelivr.net; frame-src https://recepcaoibb-efe73.firebaseapp.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <script>if (window.top !== window.self) { window.top.location = window.self.location; }</script>
   <title>IBB – Controle de Empréstimos</title>
   <style>
     :root {
@@ -257,6 +261,7 @@
         appState.auth = firebase.auth();
         appState.auth.languageCode = 'pt-BR';
         appState.auth.onAuthStateChanged(onLogin);
+        iniciarControleInatividade();
       } catch (error) {
         console.error(error);
         $('#app').innerHTML = '<main><div class="card login"><h2>Erro ao carregar</h2><p>Não foi possível conectar ao Firebase. Verifique o arquivo firebase-config.js.</p></div></main>';
@@ -321,15 +326,32 @@
       'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
       'auth/network-request-failed': 'Sem conexão com a internet.',
       'auth/email-already-in-use': 'Já existe uma conta com este e-mail.',
-      'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.'
+      'auth/weak-password': 'Senha fraca. Use pelo menos 8 caracteres, com letras e números.',
+      'auth/password-does-not-meet-requirements': 'Senha fraca. Use pelo menos 8 caracteres, com letras e números.'
     };
     const authMsg = (e) => AUTH_ERR[e && e.code] || 'Não foi possível concluir. Tente de novo.';
 
+    // Segurança da sessão:
+    // - o login vale só enquanto o navegador estiver aberto (computadores da recepção são compartilhados);
+    // - após 30 minutos sem uso, o sistema sai sozinho.
+    const INATIVIDADE_MIN = 30;
+    let ultimoUso = Date.now();
+    function iniciarControleInatividade() {
+      ['click', 'keydown', 'mousemove', 'touchstart', 'scroll'].forEach((ev) => document.addEventListener(ev, () => { ultimoUso = Date.now(); }, { passive: true }));
+      setInterval(() => {
+        if (appState.user && Date.now() - ultimoUso > INATIVIDADE_MIN * 60000) {
+          closeModal();
+          appState.auth.signOut().then(() => toast(`Sessão encerrada após ${INATIVIDADE_MIN} minutos sem uso. Entre novamente.`, true));
+        }
+      }, 30000);
+    }
     async function entrar() {
       const email = $('#lu').value.trim();
       const senha = $('#lp').value;
       if (!email || !senha) return alert('Informe e-mail e senha.');
       try {
+        await appState.auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+        ultimoUso = Date.now();
         await appState.auth.signInWithEmailAndPassword(email, senha);
       } catch (e) {
         alert(authMsg(e));
@@ -898,7 +920,7 @@
       const user = appState.users.find((x) => x.id === id) || { perfil: 'Recepção' };
       const senhaCampo = id
         ? `<p class="mu" style="font-size:12px">Para trocar a senha, use o botão abaixo: o usuário recebe um link no e-mail para criar uma nova.</p><button onclick="resetSenha('${esc(id)}')">Enviar link de nova senha</button>`
-        : '<label>Senha inicial (mínimo 6 caracteres)<input id="up" type="password" autocomplete="new-password"></label>';
+        : '<label>Senha inicial (mínimo 8 caracteres, com letras e números)<input id="up" type="password" autocomplete="new-password"></label>';
       modal(`<h3>${id ? 'Editar' : 'Novo'} usuário</h3><label>Nome<input id="un" value="${esc(user.nome)}"></label><label>E-mail<input id="ul" type="email" value="${esc(user.login)}" ${id ? 'disabled' : ''}></label>${senhaCampo}<label>Perfil<select id="uf"><option ${user.perfil === 'Admin' ? 'selected' : ''}>Admin</option><option ${user.perfil !== 'Admin' ? 'selected' : ''}>Recepção</option></select></label><p class="mu" style="font-size:12px">Admin: tudo, incluindo itens e configurações. Recepção: empréstimos e cadastros (sem Configurações).</p><div class="act"><button onclick="closeModal()">Cancelar</button><button class="p" onclick="uSave('${esc(id || '')}')">Salvar</button></div>`);
     }
 
@@ -934,6 +956,7 @@
       } else {
         const senha = $('#up').value;
         if (!nome || !login || !senha) return alert('Preencha nome, e-mail e senha.');
+        if (senha.length < 8 || !/[A-Za-z]/.test(senha) || !/\d/.test(senha)) return alert('Senha fraca. Use pelo menos 8 caracteres, com letras e números.');
         const antigo = appState.users.find((x) => (x.login || '').toLowerCase() === login);
         if (antigo && antigo.ativo && !antigo.excluido) return alert('Este e-mail já está cadastrado.');
         let uid;
