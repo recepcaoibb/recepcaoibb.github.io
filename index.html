@@ -327,9 +327,12 @@
       'auth/network-request-failed': 'Sem conexão com a internet.',
       'auth/email-already-in-use': 'Já existe uma conta com este e-mail.',
       'auth/weak-password': 'Senha fraca. Use pelo menos 8 caracteres, com letras e números.',
-      'auth/password-does-not-meet-requirements': 'Senha fraca. Use pelo menos 8 caracteres, com letras e números.'
+      'auth/password-does-not-meet-requirements': 'Senha fraca. Use pelo menos 8 caracteres, com letras e números.',
+      'auth/user-not-found': 'Não existe conta de login com este e-mail.',
+      'auth/missing-email': 'Informe o e-mail.',
+      'auth/quota-exceeded': 'Limite diário de e-mails do Firebase atingido. Tente de novo amanhã.'
     };
-    const authMsg = (e) => AUTH_ERR[e && e.code] || 'Não foi possível concluir. Tente de novo.';
+    const authMsg = (e) => AUTH_ERR[e && e.code] || ('Não foi possível concluir. Tente de novo.' + (e && e.code ? ' (' + e.code + ')' : ''));
 
     // Segurança da sessão:
     // - o login vale só enquanto o navegador estiver aberto (computadores da recepção são compartilhados);
@@ -920,7 +923,7 @@
       const user = appState.users.find((x) => x.id === id) || { perfil: 'Recepção' };
       const senhaCampo = id
         ? `<p class="mu" style="font-size:12px">Para trocar a senha, use o botão abaixo: o usuário recebe um link no e-mail para criar uma nova.</p><button onclick="resetSenha('${esc(id)}')">Enviar link de nova senha</button>`
-        : '<label>Senha inicial (mínimo 8 caracteres, com letras e números)<input id="up" type="password" autocomplete="new-password"></label>';
+        : '<label>Senha inicial (opcional)<input id="up" type="password" autocomplete="new-password" placeholder="Deixe em branco para a pessoa criar a própria senha"></label><p class="mu" style="font-size:12px">Ao salvar, a pessoa recebe no e-mail um link para criar a senha. Se você preencher uma senha inicial (mínimo 8 caracteres, com letras e números), ela também pode entrar com essa senha.</p>';
       modal(`<h3>${id ? 'Editar' : 'Novo'} usuário</h3><label>Nome<input id="un" value="${esc(user.nome)}"></label><label>E-mail<input id="ul" type="email" value="${esc(user.login)}" ${id ? 'disabled' : ''}></label>${senhaCampo}<label>Perfil<select id="uf"><option ${user.perfil === 'Admin' ? 'selected' : ''}>Admin</option><option ${user.perfil !== 'Admin' ? 'selected' : ''}>Recepção</option></select></label><p class="mu" style="font-size:12px">Admin: tudo, incluindo itens e configurações. Recepção: empréstimos e cadastros (sem Configurações).</p><div class="act"><button onclick="closeModal()">Cancelar</button><button class="p" onclick="uSave('${esc(id || '')}')">Salvar</button></div>`);
     }
 
@@ -933,6 +936,12 @@
       } catch (e) {
         alert(authMsg(e));
       }
+    }
+
+    // Senha aleatória forte, usada quando o Admin não define a senha inicial.
+    function senhaAleatoria() {
+      const b = crypto.getRandomValues(new Uint8Array(18));
+      return 'Ib' + [...b].map((x) => x.toString(36)).join('').slice(0, 20) + '7a';
     }
 
     // Cria a conta no Firebase Authentication sem desconectar o administrador.
@@ -954,9 +963,11 @@
         if (user.perfil === 'Admin' && perfil !== 'Admin' && adminsAtivos().length < 2) return alert('É preciso manter ao menos um Admin ativo.');
         Object.assign(user, { nome, perfil });
       } else {
-        const senha = $('#up').value;
-        if (!nome || !login || !senha) return alert('Preencha nome, e-mail e senha.');
-        if (senha.length < 8 || !/[A-Za-z]/.test(senha) || !/\d/.test(senha)) return alert('Senha fraca. Use pelo menos 8 caracteres, com letras e números.');
+        const digitada = $('#up').value;
+        if (!nome || !login) return alert('Preencha nome e e-mail.');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(login)) return alert('E-mail inválido.');
+        if (digitada && (digitada.length < 8 || !/[A-Za-z]/.test(digitada) || !/\d/.test(digitada))) return alert('Senha fraca. Use pelo menos 8 caracteres, com letras e números.');
+        const senha = digitada || senhaAleatoria();
         const antigo = appState.users.find((x) => (x.login || '').toLowerCase() === login);
         if (antigo && antigo.ativo && !antigo.excluido) return alert('Este e-mail já está cadastrado.');
         let uid;
@@ -978,6 +989,15 @@
           appState.users = appState.users.filter((x) => x !== antigo);
         }
         appState.users.push({ id: uid, nome, login, perfil, ativo: 1 });
+        await saveData(); closeModal(); draw();
+        // Envia o link para a pessoa criar a própria senha.
+        try {
+          await appState.auth.sendPasswordResetEmail(login);
+          toast('Usuário criado. Link para criar a senha enviado para ' + login + ' (peça para conferir também o spam/lixo eletrônico).');
+        } catch (e) {
+          alert('Usuário criado, mas o e-mail com o link não foi enviado: ' + authMsg(e) + ' Use Editar → "Enviar link de nova senha" para tentar de novo.');
+        }
+        return;
       }
       await saveData(); closeModal(); draw();
     }
