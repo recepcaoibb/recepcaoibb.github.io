@@ -45,6 +45,8 @@
     .wn { color:var(--wn); }
     .rd { color:var(--rd); }
     .mu { color:var(--mu); }
+    /* Código do item na lista de empréstimos: 2px maior que o texto pequeno (12,5px) e em negrito. */
+    small.cod { font-size:14.5px; font-weight:700; }
     .row { display:flex; gap:10px; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--bd); }
     .r2 { display:flex; gap:8px; margin:8px 0; }
     .row.pick { cursor:pointer; padding:10px 8px; border-radius:8px; }
@@ -616,7 +618,7 @@
           <button class="p" onclick="reg()">Registrar</button>
         </div>
         ${appState.f === 'per' ? `<div class="bar"><label style="margin:0">De <input type="date" value="${appState.a}" onchange="appState.a=this.value; draw()"></label><label style="margin:0">Até <input type="date" value="${appState.b}" onchange="appState.b=this.value; draw()"></label></div>` : ''}
-        <div class="card tw"><table><tr><th>Item<th>Pessoa<th>Setor/Ministério<th>Emprestado em<th>Emprestado por<th>Devolvido em<th>Devolução por<th></tr>${lista.map((l) => `<tr><td>${esc(l.iDesc)}<br><small class="mu">${esc(l.iCod)}</small><td>${esc(l.pNome)}<br><small class="mu">${esc(l.pTel)}</small><td>${esc(l.pSet)}<td>${dt(l.out)}<td>${esc(l.userOut || '—')}<td>${l.dv ? dt(l.dv) : '<span class="tag wn">Pendente</span>'}${l.av ? `<br><span class="tag rd">Avaria: ${esc(l.av.tipo)}</span><br><small>${esc(l.av.desc)}</small>` : ''}<td>${l.dv ? esc(l.userIn || '—') : '—'}<td><button onclick="obsE(${l.id})" onmouseenter="tip(this,${l.id})" onmouseleave="tipx()">Obs.${obsList(l).length ? ` (${obsList(l).length})` : ''}</button> ${l.dv ? '' : `<button onclick="dev(${l.id})">Devolver</button>`}${isAdmin() ? ` <button class="d" onclick="exE(${l.id})">Excluir</button>` : ''}</tr>`).join('')}</table>${lista.length ? '' : '<p class="mu">Nenhum registro neste filtro.</p>'}</div>
+        <div class="card tw"><table><tr><th>Item<th>Pessoa<th>Setor/Ministério<th>Emprestado em<th>Emprestado por<th>Devolvido em<th>Devolução por<th></tr>${lista.map((l) => `<tr><td>${esc(l.iDesc)}<br><small class="mu cod">${esc(l.iCod)}</small><td>${esc(l.pNome)}<br><small class="mu">${esc(l.pTel)}</small><td>${esc(l.pSet)}<td>${dt(l.out)}<td>${esc(l.userOut || '—')}<td>${l.dv ? dt(l.dv) : '<span class="tag wn">Pendente</span>'}${l.av ? `<br><span class="tag rd">Avaria: ${esc(l.av.tipo)}</span><br><small>${esc(l.av.desc)}</small>` : ''}<td>${l.dv ? esc(l.userIn || '—') : '—'}<td><button onclick="obsE(${l.id})" onmouseenter="tip(this,${l.id})" onmouseleave="tipx()">Obs.${obsList(l).length ? ` (${obsList(l).length})` : ''}</button> ${l.dv ? '' : `<button onclick="dev(${l.id})">Devolver</button>`}${isAdmin() ? ` <button class="d" onclick="exE(${l.id})">Excluir</button>` : ''}</tr>`).join('')}</table>${lista.length ? '' : '<p class="mu">Nenhum registro neste filtro.</p>'}</div>
       `;
     }
 
