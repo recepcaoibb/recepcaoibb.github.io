@@ -533,13 +533,12 @@
       const p = appState.people.find((x) => x.id == id) || {};
       modal(`<h3>${id ? 'Editar' : 'Nova'} pessoa</h3><label>Nome<input id="pn" value="${esc(p.nome)}"></label><label>Telefone<input id="pt" ${TEL_ATTR} value="${esc(fmtTel(p.tel))}"></label><label>Setor/Ministério${setorCampo('ps', p.setor, appState.people)}</label><div class="act"><button onclick="closeModal()">Cancelar</button><button class="p" onclick="pSave(${id || 0})">Salvar</button></div>`);
     }
-    // Impede cadastrar duas pessoas com o mesmo nome E o mesmo telefone
-    // (nome sem diferença de maiúsculas, acentos e espaços; telefone só pelos dígitos). Vale também para inativas.
+    // Impede cadastrar duas pessoas com o mesmo telefone (comparado só pelos dígitos). Vale também para inativas.
     function pessoaDuplicada(nome, tel, ignorarId) {
       const d = (v) => String(v ?? '').replace(/\D/g, '');
-      return appState.people.find((p) => p.id != ignorarId && norm(p.nome) === norm(nome) && d(p.tel) === d(tel));
+      return appState.people.find((p) => p.id != ignorarId && d(p.tel) === d(tel));
     }
-    const dupMsg = (p) => `Já existe uma pessoa cadastrada com este nome e telefone: ${p.nome} · ${p.tel} · ${p.setor}${p.ativo ? '' : ' (inativa: use Ativar no cadastro de pessoas)'}.`;
+    const dupMsg = (p) => `Este telefone já está cadastrado para ${p.nome} · ${p.tel} · ${p.setor}${p.ativo ? '' : ' (inativa: use Ativar no cadastro de pessoas)'}.`;
 
     function pSave(id) {
       const nome = $('#pn').value.trim();
@@ -782,7 +781,7 @@
         if (!nome || !tel || !setor) return alert('Preencha nome, telefone e setor/ministério.');
         if (!telOk(tel)) return alert(telMsg(tel));
         const dup = pessoaDuplicada(nome, tel);
-        if (dup) return alert(dupMsg(dup) + (dup.ativo ? ' Busque o nome acima e selecione a pessoa.' : ''));
+        if (dup) return alert(dupMsg(dup) + (dup.ativo ? ' Se for a mesma pessoa, busque o nome acima e selecione.' : ''));
         pessoa = { id: nid(), nome, tel, setor, ativo: 1 };
       }
       if (!pessoa) return alert('Selecione ou cadastre a pessoa.');
